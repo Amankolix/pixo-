@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pixo Home</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="stories-container">
+    <div class="story" onclick="openPopup()">
+      <div class="add-story">+</div>
+      <p>Add Moment</p>
+    </div>
+    <!-- Example stories -->
+    <div class="story">
+      <img src="user1.jpg" alt="story" />
+      <p>Aman</p>
+    </div>
+  </div>
+
+  <!-- Popup -->
+  <div id="popup" class="popup hidden">
+    <div class="popup-content">
+      <span class="close-btn" onclick="closePopup()">×</span>
+      <h3>Create Pixo Moment</h3>
+      <input type="file" id="imageInput" accept="image/*" />
+      <button onclick="startRecording()">🎙️ Start Voice</button>
+      <button onclick="stopRecording()">⏹️ Stop</button>
+      <button onclick="uploadMoment()">📤 Upload Moment</button>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>

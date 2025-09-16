@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pixo App</title>
+  <link rel="stylesheet" href="style.css" />
+
+  <!-- Firebase SDKs -->
+  <script src="https://www.gstatic.com/firebasejs/9.6.10/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.6.10/firebase-storage-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.6.10/firebase-firestore-compat.js"></script>
+
+  <style>
+    .reels {
+      display: none;
+      height: 100vh;
+      overflow-y: scroll;
+      scroll-snap-type: y mandatory;
+    }
+    .reels > div {
+      scroll-snap-align: start;
+      height: 100vh;
+      position: relative;
+    }
+    .reels video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .reel-buttons {
+      position: absolute;
+      right: 10px;
+      bottom: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .reel-buttons button {
+      font-size: 18px;
+      padding: 8px;
+      background-color: rgba(0,0,0,0.5);
+      color: white;
+      border: none;
+      border-radius: 5px;
+    }
+  </style>
+</head>
+<body>
+  <!-- Navbar -->
+  <nav class="navbar">
+    <h1>📸 Pixo Moments</h1>
+    <div class="nav-icons">
+      <img src="images/user.png" class="icon" alt="Profile" />
+    </div>
+  </nav>
+
+  <!-- Moments Section -->
+  <div class="moments">
+    <div class="moment">
+      <div class="add-moment">+</div>
+      <p>Add Moment</p>
+    </div>
+    <div class="moment">
+      <img src="images/user.png" alt="Aman" />
+      <p>Aman</p>
+    </div>
+  </div>
+
+  <!-- Feed Section -->
+  <div class="feed"></div>
+
+  <!-- Upload Post Section -->
+  <div class="upload-box">
+    <h2>Upload Moment</h2>
+    <input type="file" id="imageInput" />
+    <input type="text" placeholder="Write a caption..." />
+    <button>Post</button>
+  </div>
+
+  <!-- Reels Section -->
+  <div class="reels" id="reelsContainer">
+    <input type="file" id="reelInput" accept="video/*" />
+    <button onclick="uploadReel()">Upload Reel</button>
+    <div id="reelContent"></div>
+  </div>
+
+  <!-- Bottom Navigation -->
+  <div class="bottom-nav">
+    <div onclick="showHome()">🏠<br>Home</div>
+    <div onclick="showReels()">🎬<br>Reels</div>
+    <div>➕<br>Upload</div>
+    <div>👤<br>Profile</div>
+  </div>
+
+  <!-- Story Modal -->
+  <div id="storyModal" class="modal">
+    <span class="close">&times;</span>
+    <img class="modal-content" id="modalImage" />
+  </div>
+
+  <script>
+    // Firebase config
+    const firebaseConfig = {
+      apiKey: "YOUR_API_KEY",
+      authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
+      projectId: "YOUR_PROJECT_ID",
+      storageBucket: "YOUR_PROJECT_ID.appspot.com",
+      messagingSenderId: "YOUR_SENDER_ID",
+      appId: "YOUR_APP_ID"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+    const storage = firebase.storage();
+
+    // Upload Image Post
+    const imageInput = document.getElementById('imageInput');
+    const captionInput = document.querySelector('input[type="text"]');
+    const postBtn = document.querySelector('button');
+    const feed = document.querySelector('.feed');
+
+    postBtn.addEventListener('click', () => {
+      const file = imageInput.files[0];
+      const caption = captionInput.value;
+
+      if (!file || !caption) {
+        alert("Please select an image and enter a caption.");
+        return;
+      }
+
+      const storageRef = storage.ref('posts/' + Date.now() + '-' + file.name);
+      const uploadTask = storageRef.put(file);
+
+      uploadTask.on('state_changed', null,
+        (error) => console.error("Upload failed:", error),
+        () => {
+          uploadTask.snapshot.ref.getDownloadURL().then((downloadURL) => {
+            db.collection('posts').add({
+              username: "aman_koli",
+              caption: caption,
+              imageURL: downloadURL,
+              timestamp: firebase.firestore.FieldValue.serverTimestamp()
+            }).then(() => {
+              alert("Post uploaded successfully!");
+              imageInput.value = '';
+              captionInput.value = '';
+            });
+          });
+        }
+      );
+    });
+
+    // Show Posts
+    db.collection('posts')
+      .orderBy('timestamp', 'desc')
+      .onSnapshot((snapshot) => {
+        feed.innerHTML = '';
+        snapshot.forEach((doc) => {
+          const data = doc.data();
+          const postHTML = `
+            <div class="post">
+              <div class="post-header">
+                <img src="images/user.png" class="profile-pic" alt="User" />
+                <span class="username">${data.username}</span>
+              </div>
+              <img src="${data.imageURL}" class="post-image" alt="Post Image" />
+              <div class="post-actions">❤️ 💬</div>
+              <div class="caption">
+                <strong>${data.username}</strong> ${data.caption}
+              </div>
+            </div>
+          `;
+          feed.insertAdjacentHTML('beforeend', postHTML);
+        });
+      });
+
+    // Upload Reel
+    function uploadReel() {
+      const file = document.getElementById('reelInput').files[0];
+      if (!file) {
+        alert("Please choose a video");
+        return;
+      }
+
+      const reelRef = storage.ref('reels/' + Date.now() + '-' + file.name);
+      reelRef.put(file).then(snapshot => {
+        snapshot.ref.getDownloadURL().then(url => {
+          db.collection("reels").add({
+            username: "aman_koli",
+            videoURL: url,
+            timestamp: firebase.firestore.FieldValue.serverTimestamp()
+          }).then(() => {
+            alert("Reel uploaded successfully!");
+            document.getElementById('reelInput').value = '';
+          });
+        });
+      });
+    }
+
+    // Show Reels
+    db.collection("reels").orderBy("timestamp", "desc").onSnapshot(snapshot => {
+      const reelContent = document.getElementById("reelContent");
+      reelContent.innerHTML = '';
+      snapshot.forEach(doc => {
+        const reel = doc.data();
+        const video = `
+          <div>
+            <video autoplay muted loop>
+              <source src="${reel.videoURL}" type="video/mp4">
+            </video>
+            <div class="reel-buttons">
+              <button class="like-btn" data-id="${doc.id}">❤️</button>
+              <button class="share-btn" data-url="${reel.videoURL}">📤</button>
+            </div>
+          </div>
+        `;
+        reelContent.insertAdjacentHTML('beforeend', video);
+      });
+    });
+
+    function showReels() {
+      document.querySelector('.reels').style.display = 'block';
+      document.querySelector('.feed').style.display = 'none';
+    }
+
+    function showHome() {
+      document.querySelector('.reels').style.display = 'none';
+      document.querySelector('.feed').style.display = 'block';
+    }
+
+    // Auto play/pause videos on scroll
+    document.getElementById("reelsContainer").addEventListener("scroll", () => {
+      document.querySelectorAll(".reels video").forEach((video) => {
+        const rect = video.getBoundingClientRect();
+        const fullyInView = rect.top >= 0 && rect.bottom <= window.innerHeight;
+        if (fullyInView) {
+          video.play();
+        } else {
+          video.pause();
+        }
+      });
+    });
+  </script>
+</body>
+</html>
